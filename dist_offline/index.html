@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Brogeda Merci · Digital Twin 3D &amp; Street View</title>
+  <link rel="stylesheet" href="assets/app.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div class="brand">
+        <strong>Brogeda Merci · Digital Twin</strong>
+        <span>Piazzale doganale · scala reale 1 m</span>
+      </div>
+      <div class="top-actions">
+        <button type="button" id="btn-edit" class="ghost">Modalità Modifica</button>
+        <button type="button" id="btn-ruler" class="ghost">Righello 3D</button>
+        <button type="button" id="btn-panel" class="ghost">Livelli e luoghi</button>
+        <button type="button" id="btn-sim" class="ghost">Simulazione Dogana</button>
+      </div>
+    </header>
+
+    <aside id="side">
+      <section>
+        <h2>Voli rapidi</h2>
+        <div id="flight-list" class="stack"></div>
+      </section>
+      <section>
+        <h2>Volumi 3D</h2>
+        <label class="choice"><input type="radio" name="vol" value="standard" checked /> Volumi standard</label>
+        <label class="choice"><input type="radio" name="vol" value="ghost" /> Semitrasparenti per leggere l'ortofoto sotto</label>
+        <label class="choice"><input type="radio" name="vol" value="hover" /> Evidenzia al passaggio del mouse</label>
+        <label class="field">Colore volumi <input type="color" id="vol-color" value="#d5dbe3" /></label>
+        <label class="choice"><input type="checkbox" id="show-guides" checked /> Mostra tracce guida</label>
+      </section>
+      <section>
+        <h2>Legenda</h2>
+        <div id="legend" class="stack"></div>
+      </section>
+      <section>
+        <h2>Luoghi</h2>
+        <div id="place-list" class="stack"></div>
+      </section>
+      <section>
+        <h2>Configurazione</h2>
+        <div class="stack">
+          <button type="button" id="btn-restore-draft">Recupera bozza locale</button>
+          <button type="button" id="btn-open-json">Apri file .json</button>
+          <button type="button" id="btn-save-json">Salva file .json</button>
+          <button type="button" id="btn-publish">Pubblica come predefinito (config_default.js)</button>
+          <button type="button" id="btn-load-panos">Carica cartella Foto 360° locali</button>
+        </div>
+        <p id="status" class="status">Caricamento modello…</p>
+      </section>
+    </aside>
+
+    <main id="stage">
+      <canvas id="view"></canvas>
+      <div id="labels"></div>
+      <div id="float-tools">
+        <button type="button" id="btn-zoom-in" title="Zoom +">+</button>
+        <button type="button" id="btn-zoom-out" title="Zoom −">−</button>
+        <button type="button" id="btn-north" title="Reset Nord">N</button>
+        <button type="button" id="btn-tilt" title="Inclinazione 2D/3D">2D</button>
+        <button type="button" id="btn-full" title="Schermo intero">⛶</button>
+        <div id="compass" title="Bussola · Nord = −Z"><span>N</span></div>
+      </div>
+      <div id="ruler-readout" hidden></div>
+      <div id="hint" hidden></div>
+      <aside id="sim-panel" hidden>
+        <div class="sim-head">
+          <h2>Simulazione dogana</h2>
+          <button type="button" id="sim-collapse" title="Comprimi">—</button>
+        </div>
+        <div id="sim-body">
+          <label>Varco <select id="sim-gate"></select></label>
+          <label>Targa <input id="sim-plate" placeholder="automatica" /></label>
+          <label>Scenario
+            <select id="sim-scenario">
+              <option value="random">Casuale realistico</option>
+              <option value="free">Libero - Transito</option>
+              <option value="ramp">Controllo Rampa</option>
+              <option value="wait">Invio in Pesa/Attesa</option>
+              <option value="adr">Merci ADR</option>
+              <option value="block">Anomalia / Blocco varco</option>
+            </select>
+          </label>
+          <button type="button" id="sim-spawn" class="primary">Genera TIR</button>
+          <label class="choice"><input type="checkbox" id="sim-continuous" /> Traffico continuo</label>
+          <label>Intervallo (s) <input id="sim-interval" type="number" min="3" max="40" step="1" value="8" /></label>
+          <label>Velocità <input id="sim-speed" type="range" min="0.5" max="3" step="0.1" value="1" /> <span id="sim-speed-val">1.0x</span></label>
+          <label>Latenza (s) <input id="sim-latency" type="range" min="0.5" max="8" step="0.1" value="1.6" /> <span id="sim-latency-val">1.6 s</span></label>
+          <label class="choice"><input type="checkbox" id="sim-guides" checked /> Mostra tracce guida</label>
+          <div class="sim-ops">
+            <button type="button" id="sim-free" disabled>Libero</button>
+            <button type="button" id="sim-ramp" disabled>Rampa</button>
+            <button type="button" id="sim-wait" disabled>Attesa</button>
+            <button type="button" id="sim-barrier">Sbarra</button>
+            <button type="button" id="sim-clear" class="danger">Svuota</button>
+          </div>
+          <label class="choice"><input type="checkbox" id="sim-follow" /> Segui TIR</label>
+          <h2>Registro</h2>
+          <ol id="sim-log"></ol>
+        </div>
+      </aside>
+    </main>
+
+    <aside id="editor" hidden>
+      <h2>Modifica mappa</h2>
+      <div class="toolrow">
+        <button type="button" data-tool="select" class="active">Seleziona</button>
+        <button type="button" data-tool="pin">Pin</button>
+        <button type="button" data-tool="flow">Corsia</button>
+        <button type="button" data-tool="zone">Zona</button>
+        <button type="button" data-tool="gate">Varco</button>
+        <button type="button" data-tool="pmv">PMV</button>
+      </div>
+      <button type="button" id="btn-save-view">Salva vista camera</button>
+      <button type="button" id="btn-finish" hidden>Chiudi tracciato</button>
+      <button type="button" id="btn-delete" class="danger">Elimina selezione</button>
+      <form id="pin-form" class="stack" hidden>
+        <label>Titolo <input name="title" /></label>
+        <label>Categoria
+          <select name="category">
+            <option>Rampa/Ribalta</option>
+            <option>Varco/Pesa</option>
+            <option>Parcheggio TIR/ADR</option>
+            <option>Ufficio/Servizio</option>
+            <option>Vista 360°</option>
+          </select>
+        </label>
+        <label>Colore <input name="color" type="color" value="#0f6e56" /></label>
+        <label>Descrizione <textarea name="description" rows="3"></textarea></label>
+        <label>ID panorama 360° <input name="panoId" placeholder="demo_rampa_360" /></label>
+        <label>Orientamento Nord foto (°) <input name="panoHeading" type="number" min="-180" max="360" step="1" value="0" /></label>
+        <button type="submit">Applica pin</button>
+        <button type="button" id="btn-open-360">Apri Street View</button>
+      </form>
+      <form id="flow-form" class="stack" hidden>
+        <label>Nome flusso <input name="name" /></label>
+        <label>Tipo
+          <select name="kind">
+            <option>Transito</option>
+            <option>Controllo Rampa</option>
+            <option>Pesa</option>
+            <option>ADR</option>
+            <option>Uscita</option>
+          </select>
+        </label>
+        <label>Colore <input name="color" type="color" value="#e0a100" /></label>
+        <label>Spessore <input name="width" type="number" min="0.4" max="8" step="0.1" value="1.6" /></label>
+        <button type="submit">Applica corsia</button>
+      </form>
+      <form id="gate-form" class="stack" hidden>
+        <label>Nome varco <input name="name" /></label>
+        <label>Rotazione heading (°) <input name="heading" type="number" min="-180" max="180" step="1" value="0" /></label>
+        <label>Larghezza asta barriera (m) <input name="barrierWidth" type="number" min="3" max="6" step="0.1" value="4.2" /></label>
+        <label>Corsia di approccio <select name="approachFlowId"></select></label>
+        <label>Corsia esito LIBERO <select name="freeFlowId"></select></label>
+        <label>Corsia esito CONTROLLO RAMPA <select name="rampFlowId"></select></label>
+        <label>Corsia esito PESA / ATTESA <select name="waitFlowId"></select></label>
+        <label>Corsia esito ADR <select name="adrFlowId"></select></label>
+        <button type="submit">Applica varco</button>
+        <button type="button" id="btn-align-gate">Allinea alla corsia e aggancia partenze</button>
+      </form>
+      <form id="pmv-form" class="stack" hidden>
+        <label>Etichetta <input name="label" /></label>
+        <label>Rotazione heading (°) <input name="heading" type="number" min="-180" max="180" step="1" value="0" /></label>
+        <label>Varco associato <select name="gateId"></select></label>
+        <label>Testo a riposo <input name="idleText" value="DOGANA · AVANZARE PIANO" /></label>
+        <button type="submit">Applica PMV</button>
+      </form>
+      <form id="zone-form" class="stack" hidden>
+        <label>Etichetta <input name="label" /></label>
+        <label>Colore <input name="color" type="color" value="#2f6fed" /></label>
+        <button type="submit">Applica zona</button>
+      </form>
+    </aside>
+  </div>
+
+  <div id="street" hidden>
+    <div id="street-bar">
+      <strong id="street-title">Street View</strong>
+      <button type="button" id="btn-street-split">Minimappa</button>
+      <button type="button" id="btn-street-close">Chiudi</button>
+    </div>
+    <div id="street-body">
+      <div id="pano"></div>
+      <canvas id="mini" width="280" height="280"></canvas>
+    </div>
+  </div>
+
+  <input id="file-json" type="file" accept=".json,application/json" hidden />
+  <input id="file-panos" type="file" accept=".jpg,.jpeg,.webp,image/jpeg,image/webp" multiple hidden />
+
+  <script src="data/piazzale_glb.js"></script>
+  <script src="data/config_default.js"></script>
+  <script src="assets/app.bundle.js"></script>
+</body>
+</html>
